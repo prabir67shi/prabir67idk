@@ -1,73 +1,80 @@
-# RECIPE BOX SEARCH
-
+# NOTE SORTER
 # ---------- SETUP (given to you) ----------
-RECIPES = [
-    ("Pancakes", "mix flour eggs and milk then fry the batter in a pan"),
-    ("Tomato Soup", "cook tomatoes with onion and salt then blend the soup"),
-    ("Fruit Salad", "chop apple banana and mango and mix the fruit in a bowl"),
-    ("Omelette", "beat eggs with salt and cook the eggs in a pan"),
-    ("Cookies", "mix flour butter and sugar then bake the cookies"),
+BOXES = {
+    "Sports": "the team won the football match and the crowd cheered the goal "
+              "she runs fast in the race and wins the gold medal for the team",
+    "Food": "we cook pasta with tomato sauce and the soup is hot "
+            "he bakes bread and the cake tastes sweet with cream",
+    "Music": "the band plays a loud song and the singer sings with the guitar "
+             "she learns the piano and sings a song in the choir",
+}
+
+TEST_NOTES = [
+    ("the goal won the match", "Sports"),
+    ("he bakes the cake and the bread", "Food"),
+    ("the singer plays the guitar", "Music"),
+    ("pasta with sweet cream", "Food"),
+    ("the band wins the match", "Music"),
+    ("", "unknown"),
 ]
 
-TEST_SEARCHES = [
-    ("fry the batter", "Pancakes"),
-    ("blend the soup", "Tomato Soup"),
-    ("mango and apple", "Fruit Salad"),
-    ("eggs in a pan", "Omelette"),
-    ("butter and sugar", "Cookies"),
-    ("cookie", "Cookies"),
-]
+THRESHOLD = 0.2
 
 
-# ---------- PART 1: build the index ----------
-def build_index(recipes):
-    index = {}
-    for number, (title, text) in enumerate(recipes):
-        for word in text.split():
-            if word not in index:
-                index[word] = {}
-            index[word][number] = index[word].get(number, 0) + 1
-    return index
+# ---------- PART 1: count the words ----------
+def word_counts(text):
+    counts = {}
+    for word in text.split():
+        counts[word] = counts.get(word, 0) + 1
+    return counts
 
 
-INDEX = build_index(RECIPES)
-print("PART 1: Index")
-print(INDEX.get("eggs"), INDEX.get("pizza", "not found"))
+PROFILES = {box: word_counts(text) for box, text in BOXES.items()}
+print("PART 1: Word counts")
+print(PROFILES["Food"].get("the", 0), PROFILES["Food"].get("goal", 0))
 
 
-# ---------- PART 2: score the recipes ----------
-def score(query):
-    scores = {}
-    for word in query.split():
-        for number, count in INDEX.get(word, {}).items():
-            length = len(RECIPES[number][1].split())
-            scores[number] = scores.get(number, 0) + count / length
-    return scores
+# ---------- PART 2: compare two word counts ----------
+def cosine(a, b):
+    dot = 0
+    for word in a:
+        dot = dot + a[word] * b.get(word, 0)
+    size_a = sum(count * count for count in a.values()) ** 0.5
+    size_b = sum(count * count for count in b.values()) ** 0.5
+    if size_a == 0 or size_b == 0:
+        return 0.0
+    return dot / (size_a * size_b)
 
 
-print("\nPART 2: Score")
-print(round(score("eggs in a pan").get(3, 0), 2))
+print("\nPART 2: Cosine")
+print(round(cosine(word_counts("the team"), PROFILES["Sports"]), 2))
 
 
-# ---------- PART 3: find the best recipe ----------
-def best_recipe(query):
-    scores = score(query)
-    if not scores:
-        return "no match"
-    best = max(scores, key=scores.get)
-    return RECIPES[best][0]
+# ---------- PART 3: find the best box ----------
+def classify(note):
+    mystery = word_counts(note)
+    best_box = "unknown"
+    best_score = 0
+    for box, profile in PROFILES.items():
+        score = cosine(mystery, profile)
+        if score > best_score:
+            best_box = box
+            best_score = score
+    if best_score < THRESHOLD:
+        return "unknown"
+    return best_box
 
 
-print("\nPART 3: Best recipe")
-print(best_recipe("fry the batter"), "|", best_recipe("pizza"))
+print("\nPART 3: Classify")
+print(classify("the goal won the match"), "|", classify("zzz"))
 
 
-# ---------- PART 4: check every test search ----------
-print("\nPART 4: Test all searches")
+# ---------- PART 4: check every test note ----------
+print("\nPART 4: Test all notes")
 mistakes = 0
-for query, wanted in TEST_SEARCHES:
-    answer = best_recipe(query)
+for note, wanted in TEST_NOTES:
+    answer = classify(note)
     if answer != wanted:
         mistakes += 1
-    print(answer, "-", query)
-print("Mistakes:", mistakes, "out of", len(TEST_SEARCHES))
+    print(answer, "-", repr(note))
+print("Mistakes:", mistakes, "out of", len(TEST_NOTES))
